@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Страница хранит API-ключи, поэтому сторонние скрипты запрещены, а запросы разрешены только к трём API -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data:; connect-src https://api.groq.com https://generativelanguage.googleapis.com https://api.openai.com; base-uri 'none'; form-action 'none'">
+<title>PromptArena</title>
+<meta name="claude:search" content="PromptArena — чат на русском языке, в котором Groq, Gemini и ChatGPT по очереди готовят один большой промпт: опрос, черновик, проверка, финальная доводка. Есть конструктор промптов, история, избранное и настройки ключей. Тёмный графитовый интерфейс.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23191b20'/%3E%3Crect x='7' y='8' width='4' height='16' rx='2' fill='%23ff8147'/%3E%3Crect x='14' y='8' width='4' height='16' rx='2' fill='%238090ff'/%3E%3Crect x='21' y='8' width='4' height='16' rx='2' fill='%2334c993'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Onest:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#0e0f12;--ink:#eef0f4;--mut:#a0a5b1;--dim:#7d828f;--card:rgba(255,255,255,.038);--card2:rgba(255,255,255,.06);--line:rgba(255,255,255,.085);--line2:rgba(255,255,255,.17);
+--groq:#ff8147;--gemini:#8090ff;--openai:#34c993;--bad:#ff7b7b;--good:#5fd6a0;--r:14px;--mono:'JetBrains Mono',ui-monospace,Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;color-scheme:dark;background:var(--bg);color:var(--ink);font:16px/1.55 Onest,'Segoe UI',system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+radial-gradient(42% 46% at 26% 78%,rgba(255,129,71,.13),transparent 70%),radial-gradient(42% 50% at 58% 70%,rgba(128,144,255,.14),transparent 70%),radial-gradient(40% 46% at 92% 80%,rgba(52,201,147,.11),transparent 70%)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3.2vw,34px);line-height:1.1;font-weight:700;letter-spacing:-.02em}h2{font-size:19px;line-height:1.25;font-weight:600}h3{font-size:15px;font-weight:600}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:inherit}
+svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+::selection{background:rgba(128,144,255,.45)}
+*{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+
+/* каркас */
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100%}
+.side{position:sticky;top:0;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:4px;padding:20px 12px;border-right:1px solid var(--line);background:rgba(14,15,18,.7)}
+.logo{display:flex;align-items:center;gap:11px;padding:2px 10px 20px;font-weight:700;font-size:18px;letter-spacing:-.02em}
+.logo i{display:flex;gap:3px;align-items:end;height:20px}.logo b{width:5px;border-radius:3px}
+.logo b:nth-child(1){height:13px;background:var(--groq)}.logo b:nth-child(2){height:20px;background:var(--gemini)}.logo b:nth-child(3){height:16px;background:var(--openai)}
+.side nav{display:grid;gap:4px}
+.side nav a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border-radius:10px;text-decoration:none;color:var(--mut);font-size:15px;transition:.18s}
+.side nav a:hover{color:var(--ink);background:var(--card)}
+.side nav a[aria-current]{color:var(--ink);background:var(--card2);box-shadow:inset 0 0 0 1px var(--line)}
+.status{margin-top:auto;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:13px;color:var(--mut);display:grid;gap:7px}
+.status div{display:flex;align-items:center;gap:8px}.status span:last-child{margin-left:auto}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--c,#555);flex:none}.dot.off{background:none;box-shadow:inset 0 0 0 1.5px var(--dim)}
+main{padding:26px clamp(16px,2.4vw,36px) 48px;max-width:1520px;width:100%;margin:0 auto}
+.view{animation:in .28s ease}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.head{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin-bottom:20px}
+.sub{color:var(--mut);max-width:68ch;margin-top:6px;font-size:15px}
+.card{border:1px solid var(--line);border-radius:var(--r);background:var(--card);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.grow{flex:1}
+
+/* элементы */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 15px;border:1px solid var(--line);border-radius:10px;background:var(--card2);font-size:14px;font-weight:500;transition:.16s;text-decoration:none;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--line2);background:rgba(255,255,255,.1)}.btn:active:not(:disabled){transform:scale(.985)}
+.btn:disabled{opacity:.42;cursor:not-allowed}
+.btn.pri{background:#f1f2f5;color:#101114;border-color:#f1f2f5;font-weight:600}.btn.pri:hover:not(:disabled){background:#fff}
+.btn.ghost{background:none;border-color:transparent;color:var(--mut)}.btn.ghost:hover:not(:disabled){color:var(--ink);background:var(--card2)}
+.btn.sm{padding:0 11px;font-size:13px}.btn.ico{width:44px;padding:0}
+.btn.on svg{fill:#ffd166;stroke:#ffd166}
+.btn svg.i{width:16px;height:16px}
+.field{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.24);font-size:16px;transition:border-color .16s;min-height:46px}
+.field:focus{outline:0;border-color:rgba(255,255,255,.42)}.field::placeholder{color:var(--dim)}
+textarea.field{resize:vertical;line-height:1.55;display:block}
+select.field{appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a0a5b1' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+select option{background:#1b1d22}
+label.l{display:block;font-size:14px;font-weight:500;margin-bottom:7px}
+.hint{font-size:13px;color:var(--mut)}
+.seg{display:inline-flex;padding:4px;gap:3px;border:1px solid var(--line);border-radius:12px;background:rgba(0,0,0,.25);max-width:100%;overflow-x:auto}
+.seg button{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;border:0;border-radius:9px;background:none;color:var(--mut);font-size:14px;font-weight:500;white-space:nowrap;transition:.16s}
+.seg button:hover{color:var(--ink)}.seg button[aria-pressed=true]{background:rgba(255,255,255,.12);color:var(--ink)}
+.seg svg.i{width:16px;height:16px}
+.seg.mini button{min-height:32px;padding:0 10px;font-size:13px}
+.sw{display:inline-flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-size:14px}
+.sw input{appearance:none;width:38px;height:22px;margin:0;border-radius:20px;background:rgba(255,255,255,.16);position:relative;transition:.2s;cursor:pointer;flex:none}
+.sw input::after{content:'';position:absolute;inset:3px auto auto 3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+.sw input:checked{background:var(--openai)}.sw input:checked::after{left:19px}
+.tag{display:inline-block;padding:2px 8px;border-radius:6px;background:var(--card2);font-size:13px;color:var(--mut)}
+
+/* чат */
+#v-chat{display:flex;flex-direction:column;min-height:calc(100vh - 74px);min-height:calc(100dvh - 74px);max-width:920px;margin:0 auto;width:100%}
+.p-groq{--c:var(--groq)}.p-gemini{--c:var(--gemini)}.p-openai{--c:var(--openai)}
+.mark{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);flex:none}
+.note{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:6px 6px 6px 14px;margin-bottom:16px;border:1px dashed var(--line2);border-radius:11px;font-size:14px;color:var(--mut)}
+.note span{flex:1 1 200px}
+#thread{flex:1;display:flex;flex-direction:column;gap:18px;padding-bottom:22px}
+#thread>*{flex:none;animation:in .25s ease}
+.me{align-self:flex-end;max-width:82%;padding:11px 16px;border-radius:16px 16px 5px 16px;background:rgba(255,255,255,.12);white-space:pre-wrap;overflow-wrap:anywhere}
+.say{display:flex;gap:12px;align-items:flex-start}.say>div{flex:1;padding-top:4px;overflow-wrap:anywhere}
+.say p+p,.say p+ul,.say ul+p{margin-top:8px}.say .pr{margin:8px 0}
+.team{display:flex;flex:none}.team .mark{width:30px;height:30px;border-radius:50%;background:color-mix(in srgb,var(--c) 24%,#15171b);box-shadow:0 0 0 2px var(--bg)}.team .mark+.mark{margin-left:-9px}.team svg.i{width:15px;height:15px}
+.hello{margin:auto 0;padding:20px 0 34px}
+.hello h2{font-size:clamp(24px,3.4vw,32px);line-height:1.15;letter-spacing:-.02em;font-weight:700}.hello>p{color:var(--mut);margin-top:10px;max-width:60ch}
+.relay{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:26px 0}
+.node{position:relative;border:0;background:none;padding:0 6px;display:grid;justify-items:center;gap:3px;text-align:center;font-size:14px;color:var(--mut);align-content:start;line-height:1.35}
+.node b{color:var(--ink);font-weight:600;font-size:15px;margin-top:5px}
+.node .mark{width:46px;height:46px;border-radius:50%;z-index:1;background:color-mix(in srgb,var(--c) 22%,#15171b);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--c) 45%,transparent)}
+.node+.node::before{content:'';position:absolute;top:22px;right:calc(50% + 30px);width:calc(100% - 60px);height:2px;border-radius:2px;background:rgba(255,255,255,.14)}
+.node.n-ok+.node.n-ok::before,.node.n-ok+.node.n-run::before{background:linear-gradient(90deg,var(--line2),var(--c))}
+button.node:not(:disabled):hover b{text-decoration:underline;text-underline-offset:3px}button.node:disabled{cursor:default}
+.node.n-wait .mark,.node.n-skip .mark{opacity:.4}.node.n-run .mark{animation:pu 1.3s ease-in-out infinite}
+.node.n-err .mark,.node.n-keep .mark{--c:var(--bad)}.node[aria-pressed=true] .mark{box-shadow:0 0 0 2px #fff}
+@keyframes pu{50%{box-shadow:0 0 0 9px color-mix(in srgb,var(--c) 16%,transparent)}}
+.starts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.starts button{text-align:left;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:14px;color:#d5d8df;line-height:1.45;transition:.16s;display:grid;gap:8px;align-content:start}.starts button:hover{border-color:var(--line2);background:var(--card2)}
+.work{padding:20px}.work .relay{margin:4px 0 18px}
+.work ul,.say ul{margin:0;padding:0;list-style:none;display:grid;gap:7px}
+.work li,.say li{position:relative;padding-left:17px;font-size:15px;color:#d5d8df;overflow-wrap:anywhere}.work li::before,.say li::before{content:'';position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--c,#aaa)}
+.work h3{margin:18px 0 9px}.work .row+.pr,.work .row+.cap{margin-top:12px}
+.pr{margin:0;padding:14px 15px;border:1px solid var(--line);border-radius:11px;background:rgba(0,0,0,.3);font:14px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.clip .pr{max-height:460px;overflow:auto}
+.pr ins{text-decoration:none;background:rgba(52,201,147,.24);color:#b6f3d6;border-radius:3px}.pr del{background:rgba(255,123,123,.2);color:#ffb9b9;border-radius:3px}
+.cap{font-size:13px;color:var(--mut);margin:10px 0 5px}
+.quiz{padding:20px}.quiz h2{margin:14px 0 14px;font-size:20px}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.opts button{min-height:44px;padding:8px 15px;border:1px solid var(--line2);border-radius:11px;background:var(--card);font-size:15px;text-align:left;transition:.15s}.opts button:hover{border-color:#fff}.opts button[aria-pressed=true]{background:#f1f2f5;color:#101114;border-color:#f1f2f5;font-weight:500}
+.quiz .row{margin-top:14px}
+.qa{display:grid;gap:8px;margin-top:6px}.qa div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 18px;font-size:15px;padding-top:8px;border-top:1px solid var(--line)}.qa span{color:var(--mut)}
+details.card{padding:4px 18px}details.card[open]{padding-bottom:16px}details.card summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:9px;font-size:15px;list-style:none}details.card summary .hint{margin-left:auto}
+.err{border:1px solid rgba(255,123,123,.3);background:rgba(255,123,123,.07);border-radius:12px;padding:15px;display:grid;gap:9px;margin-top:12px}
+.err h3{color:#ffb0b0;margin:0;display:flex;gap:8px;align-items:center}.err p{font-size:15px}.err details{font-size:13px;color:var(--mut);overflow-wrap:anywhere}.err summary{cursor:pointer;min-height:26px}
+.comp{position:sticky;bottom:16px;z-index:5;display:flex;align-items:end;gap:8px;padding:8px;background:rgba(27,29,34,.93)}
+.comp textarea{flex:1;min-height:46px;max-height:38vh;padding:11px 12px;border:0;background:none;resize:none;font-size:16px;line-height:1.5}
+.comp textarea:focus{outline:0}.comp:focus-within{border-color:rgba(255,255,255,.34)}
+.spin{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
+.empty{margin:auto;text-align:center;color:var(--mut);padding:28px 16px;max-width:44ch}.empty svg.i{width:30px;height:30px;margin-bottom:10px;color:var(--c,var(--mut))}
+
+/* конструктор */
+.build{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start}
+.pad{padding:20px}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:22px}
+.steps button{padding:10px 0 0;min-height:44px;border:0;border-top:3px solid rgba(255,255,255,.13);background:none;color:var(--dim);font-size:14px;text-align:left;transition:.2s;line-height:1.25}
+.steps button.done{border-color:rgba(255,255,255,.5);color:var(--mut)}.steps button[aria-current]{border-color:#fff;color:var(--ink);font-weight:600}
+.tpl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tpl button{text-align:left;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--card);display:grid;gap:7px;align-content:start;transition:.16s;font-size:14px;color:var(--mut)}
+.tpl button:hover{border-color:var(--line2)}.tpl button[aria-pressed=true]{border-color:#fff;background:var(--card2)}.tpl b{color:var(--ink);font-size:16px;font-weight:600}.tpl svg.i{width:24px;height:24px;color:var(--ink)}
+.f{margin-bottom:18px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{border:1px dashed var(--line2);background:none;border-radius:8px;padding:6px 10px;min-height:34px;font-size:13px;color:var(--mut);text-align:left}.chips button:hover{color:var(--ink);border-color:#fff}
+.prev{position:sticky;top:20px}.prev .pr{max-height:56vh;overflow:auto;margin:14px 0}
+.meter{height:6px;border-radius:4px;background:rgba(255,255,255,.09);overflow:hidden;margin-top:12px}.meter b{display:block;height:100%;background:#fff;border-radius:4px;transition:width .4s}
+
+/* история */
+.list{display:grid;gap:10px}
+.it{padding:15px 17px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 18px;align-items:center}
+.it p{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.it .meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-top:7px;align-items:center}
+.it .meta span{display:inline-flex;align-items:center;gap:6px}
+.it details{grid-column:1/-1}.it summary{cursor:pointer;color:var(--mut);font-size:14px;min-height:28px}.it details .pr{margin-top:8px;max-height:420px;overflow:auto}
+
+/* настройки */
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:16px 0}
+.key{padding:18px;display:grid;gap:15px;align-content:start}
+.key header{display:flex;gap:11px;align-items:center}.key header a{margin-left:auto;font-size:13px;color:var(--mut);display:flex;gap:5px;align-items:center;min-height:44px}
+.kin{position:relative}.kin .field{padding-right:52px;font-family:var(--mono);font-size:16px}.kin .btn{position:absolute;right:1px;top:1px;border:0;background:none}
+.res{font-size:14px;display:flex;gap:8px;align-items:flex-start}.res.ok{color:var(--good)}.res.no{color:#ffb0b0}.res svg.i{margin-top:2px}
+.set{padding:16px 18px;display:grid;gap:4px}
+
+dialog{border:1px solid var(--line2);border-radius:16px;background:#181a1f;color:var(--ink);padding:22px;width:min(520px,calc(100vw - 32px));box-shadow:0 30px 80px rgba(0,0,0,.6)}
+dialog::backdrop{background:rgba(5,6,8,.65);backdrop-filter:blur(4px)}
+dialog .row{justify-content:flex-end;margin-top:18px}dialog p{margin-top:8px;color:var(--mut)}
+#toasts{position:fixed;z-index:50;left:16px;right:16px;top:16px;display:grid;gap:8px;justify-items:center;pointer-events:none}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:12px;padding:10px 15px;min-height:46px;border-radius:12px;background:#25282f;border:1px solid var(--line2);box-shadow:0 12px 34px rgba(0,0,0,.45);font-size:14px;animation:in .2s;max-width:min(420px,calc(100vw - 32px))}
+.toast button{border:0;background:none;font-weight:600;min-height:34px;text-decoration:underline;text-underline-offset:3px}
+
+@media(max-width:1240px){.app{grid-template-columns:68px minmax(0,1fr)}.side nav a{justify-content:center;padding:0}.side nav a span,.logo span,.status{display:none}.logo{padding:2px 0 20px;justify-content:center}.keys{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1040px){.build{grid-template-columns:minmax(0,1fr)}.prev{position:static}}
+@media(max-width:640px){
+.app{display:block}.side{position:fixed;inset:auto 0 0;z-index:20;height:auto;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));border:0;border-top:1px solid var(--line);background:rgba(16,17,21,.96)}
+.logo{display:none}.side nav{grid-template-columns:repeat(4,1fr)}.side nav a{flex-direction:column;gap:2px;justify-content:center;min-height:52px;font-size:13px}.side nav a span{display:block}
+main{padding-bottom:96px;padding-top:18px}
+#v-chat{min-height:calc(100dvh - 114px)}.comp{bottom:76px}.starts,.qa div{grid-template-columns:minmax(0,1fr)}.me{max-width:92%}.work,.quiz{padding:15px}.node{font-size:13px;padding:0 2px}.it{grid-template-columns:minmax(0,1fr)}.steps button{font-size:13px}.tpl{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+  <div class="logo"><i aria-hidden="true"><b></b><b></b><b></b></i><span>PromptArena</span></div>
+  <nav id="nav" aria-label="Разделы"></nav>
+  <div class="status" id="status"></div>
+</aside>
+<main>
+  <section class="view" id="v-chat">
+    <div class="head" style="margin-bottom:16px"><h1>Чат</h1><button class="btn sm" data-act="new" id="b-new"></button></div>
+    <div id="note"></div>
+    <div id="thread"></div>
+    <div class="card comp"><textarea id="inp" rows="1" aria-label="Сообщение"></textarea><button class="btn pri ico" data-act="send" id="b-send"></button></div>
+  </section>
+  <section class="view" id="v-builder" hidden>
+    <div class="head"><div><h1>Конструктор промпта</h1><p class="sub">Выберите шаблон, пройдите шаги и отправьте результат в чат: три нейросети его доработают.</p></div></div>
+    <div class="build"><div class="card pad" id="bform"></div><div class="card pad prev" id="bprev"></div></div>
+  </section>
+  <section class="view" id="v-history" hidden>
+    <div class="head"><h1>История и избранное</h1>
+      <div class="row"><button class="btn sm" data-act="export" id="b-exp"></button><button class="btn sm" data-act="import" id="b-imp"></button><input type="file" id="file" accept=".json,application/json" hidden></div></div>
+    <div class="row" style="margin-bottom:16px"><div class="seg" id="htabs" role="group" aria-label="Что показать"></div>
+      <input class="field grow" id="q" type="search" placeholder="Поиск по тексту" aria-label="Поиск" style="min-width:180px">
+      <button class="btn ghost sm" data-act="wipe" id="b-wipe"></button></div>
+    <div class="list" id="hlist"></div>
+  </section>
+  <section class="view" id="v-api" hidden>
+    <div class="head"><div><h1>Настройки API</h1><p class="sub">Ключи хранятся только в этом браузере и уходят напрямую соответствующему провайдеру. Хранилище не зашифровано: не вводите ключи на чужом компьютере и поставьте лимит расходов в кабинете провайдера.</p></div></div>
+    <div class="card set">
+      <label class="sw"><input type="checkbox" id="s-demo"><span><b>Демо-режим.</b> Вместо нейросетей отвечают заготовки, запросы не отправляются.</span></label>
+      <label class="sw"><input type="checkbox" id="s-rem"><span><b>Запоминать ключи.</b> Если выключить, они сотрутся при закрытии вкладки.</span></label>
+    </div>
+    <div class="keys" id="keys"></div>
+  </section>
+</main>
+</div>
+<dialog id="dlg"></dialog>
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<script>
+{
+'use strict';
+/* ───────── Утилиты ───────── */
+const $=id=>document.getElementById(id);
+const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const sleep=(ms,sig)=>new Promise((ok,no)=>{const t=setTimeout(ok,ms);sig?.addEventListener('abort',()=>{clearTimeout(t);no(new DOMException('stop','AbortError'))})});
+const LS={get(k,d){try{const v=localStorage.getItem('pa.'+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem('pa.'+k,JSON.stringify(v));return true}catch{return false}}};
+const plural=(n,a,b,c)=>n%10===1&&n%100!==11?a:n%10>1&&n%10<5&&(n%100<12||n%100>14)?b:c;
+const num=n=>String(Math.round(n*10)/10).replace('.',',');
+const when=t=>new Date(t).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+
+/* Иконки Lucide (ISC), встроены в страницу */
+const IC={
+arena:'<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>',
+layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+history:'<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
+key:'<path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/>',
+copy:'<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+check:'<path d="M20 6 9 17l-5-5"/>',
+star:'<path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/>',
+msg:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+eye:'<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+eyeoff:'<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><path d="m2 2 20 20"/>',
+trash:'<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+down:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+up:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+send:'<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+stop:'<rect width="14" height="14" x="5" y="5" rx="2"/>',
+redo:'<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+merge:'<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/>',
+warn:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+pen:'<path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>',
+gauge:'<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+wrench:'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+right:'<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',left:'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+ext:'<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+load:'<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+bot:'<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/>',
+cpu:'<rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/>',
+grid:'<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+file:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+zap:'<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+spark:'<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
+aper:'<circle cx="12" cy="12" r="10"/><path d="m14.31 8 5.74 9.94"/><path d="M9.69 8h11.48"/><path d="m7.38 12 5.74-9.94"/><path d="M9.69 16 3.95 6.06"/><path d="M14.31 16H2.83"/><path d="m16.62 12-5.74 9.94"/>'};
+const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+
+/* ───────── Провайдеры ───────── */
+const P={
+ groq:{name:'Groq',icon:'zap',base:'https://api.groq.com/openai/v1',keys:'https://console.groq.com/keys',ph:'gsk_…',models:['openai/gpt-oss-120b','openai/gpt-oss-20b']},
+ gemini:{name:'Gemini',icon:'spark',base:'https://generativelanguage.googleapis.com/v1beta',keys:'https://aistudio.google.com/apikey',ph:'Ключ из Google AI Studio',models:['gemini-helium','gemini-4-carbon','gemini-4-neon','gemini-3.5-flash-lite','gemini-3.1-flash-lite']},
+ openai:{name:'ChatGPT',icon:'aper',base:'https://api.openai.com/v1',keys:'https://platform.openai.com/api-keys',ph:'sk-…',models:['gpt-6.1-terra','gpt-6.3-astra','gpt-6.2-sol','gpt-6-luna']}};
+const PK=Object.keys(P);
+
+/* ───────── Состояние ───────── */
+const S=Object.assign({demo:true,rem:true,model:{},list:{}},LS.get('set',{}));
+for(const p of PK)S.model[p]||=P[p].models[0];
+const readKeys=()=>{if(S.rem)return LS.get('keys',{});try{return JSON.parse(sessionStorage.getItem('pa.keys'))||{}}catch{return{}}};
+const K=Object.assign({groq:'',gemini:'',openai:''},readKeys());
+const saveKeys=()=>{try{localStorage.removeItem('pa.keys');sessionStorage.removeItem('pa.keys');(S.rem?localStorage:sessionStorage).setItem('pa.keys',JSON.stringify(K))}catch{toast('Браузер не даёт сохранить ключ: он будет работать до перезагрузки страницы')}};
+const saveSet=()=>LS.set('set',S);
+let chat=null,busy=null;
+const ui={sel:{},vw:{},full:{}};
+const START=['Напиши промпт, чтобы создать сайт, и там будет 2D-игра','Напиши промпт для личного ассистента в стиле Джарвиса','Напиши промпт для 3D-игры про ремонт компьютеров'];
+
+/* ───────── Ошибки и запросы ───────── */
+class ApiErr extends Error{constructor(kind,title,hint,detail=''){super(title);Object.assign(this,{kind,title,hint,detail})}}
+const plain=e=>e instanceof ApiErr?{kind:e.kind,title:e.title,hint:e.hint,detail:e.detail}:{kind:'other',title:'Не удалось обработать ответ',hint:'Повторите запрос.',detail:String(e?.message||e)};
+function httpErr(p,status,body){
+ const n=P[p].name,m=String(body?.error?.message||body?.[0]?.error?.message||body?.message||'').split(K[p]||'\0').join('***'),code=body?.error?.code||'',d=`HTTP ${status}${m?': '+m:''}`;
+ if(status===401||/api.?key.{0,20}(invalid|not valid)|invalid.{0,12}api.?key/i.test(m+' '+JSON.stringify(body?.error?.details||'')))return new ApiErr('auth','Ключ не принят',`${n} отклонил ключ. Проверьте, что он скопирован целиком и не отозван.`,d);
+ if(status===403)return new ApiErr('auth','Нет доступа',`У ключа ${n} нет прав на эту модель, либо сервис недоступен в вашем регионе.`,d);
+ if(status===404||/model.{0,40}(not found|does not exist|decommissioned)/i.test(m))return new ApiErr('model','Модель недоступна','Выберите другую модель в настройках или загрузите актуальный список.',d);
+ if(status===402||code==='insufficient_quota'||/quota|billing/i.test(m)&&status===429)return new ApiErr('quota','Закончилась квота',`Проверьте баланс и лимиты в кабинете ${n}.`,d);
+ if(status===429)return new ApiErr('rate','Слишком много запросов','Подождите минуту и повторите.',d);
+ if(status===413)return new ApiErr('long','Слишком длинный текст','Сократите промпт или выберите модель с большим контекстом.',d);
+ if(status>=500)return new ApiErr('server',`${n} временно не отвечает`,'Сбой на стороне сервиса. Повторите через минуту.',d);
+ return new ApiErr('bad','Запрос отклонён','Подробности ниже. Часто помогает выбрать другую модель.',d);
+}
+function checkKey(p){
+ if(!K[p])throw new ApiErr('nokey','Ключ не указан',`Добавьте ключ ${P[p].name} в настройках или включите там демо-режим.`);
+ if(!/^[\x21-\x7e]+$/.test(K[p]))throw new ApiErr('auth','В ключе лишние символы','Внутри есть пробел или нелатинские буквы. Скопируйте ключ заново.');
+}
+async function http(p,path,body,sig,limit=150000){
+ checkKey(p);
+ const c=new AbortController();let late=false;
+ const t=setTimeout(()=>{late=true;c.abort()},limit),stop=()=>c.abort();
+ if(sig?.aborted)c.abort();sig?.addEventListener('abort',stop);
+ try{
+  const headers=p==='gemini'?{'x-goog-api-key':K[p]}:{Authorization:'Bearer '+K[p]};
+  if(body)headers['Content-Type']='application/json';
+  const r=await fetch(P[p].base+path,{method:body?'POST':'GET',headers,body:body&&JSON.stringify(body),signal:c.signal,referrerPolicy:'no-referrer'});
+  const txt=await r.text();let j=null;try{j=JSON.parse(txt)}catch{}
+  if(!r.ok)throw httpErr(p,r.status,j||{message:txt.slice(0,300)});
+  if(!j)throw new ApiErr('bad','Непонятный ответ сервера','Вместо данных пришёл другой текст. Возможно, мешает прокси или VPN.',txt.slice(0,300));
+  return j;
+ }catch(e){
+  if(e instanceof ApiErr)throw e;
+  if(late)throw new ApiErr('time','Модель не ответила вовремя','Прошло больше отведённого времени. Повторите или выберите модель быстрее.');
+  if(e.name==='AbortError')throw e;
+  if(navigator.onLine===false)throw new ApiErr('net','Нет интернета','Проверьте подключение и повторите.');
+  throw new ApiErr('cors','Браузер не пропустил запрос',`Связаться с ${P[p].name} не вышло: мешает CORS, блокировщик рекламы, VPN или запрет на странице. Откройте сайт как файл на компьютере и отключите расширения для него.`,String(e.message||e));
+ }finally{clearTimeout(t);sig?.removeEventListener('abort',stop)}
+}
+/* messages: [{role:'system'|'user'|'assistant',content}] → {text,cut} */
+async function llm(p,messages,json,sig,limit){
+ const model=S.model[p];
+ const once=async j=>{
+  if(p==='gemini'){
+   const sys=messages.filter(m=>m.role==='system').map(m=>m.content).join('\n\n');
+   const r=await http(p,`/models/${encodeURIComponent(model.replace(/^models\//,''))}:generateContent`,{
+    systemInstruction:{parts:[{text:sys}]},
+    contents:messages.filter(m=>m.role!=='system').map(m=>({role:m.role==='assistant'?'model':'user',parts:[{text:m.content}]})),
+    ...(j?{generationConfig:{responseMimeType:'application/json'}}:{})},sig,limit);
+   const c=r.candidates?.[0],text=(c?.content?.parts||[]).filter(x=>x.text&&!x.thought).map(x=>x.text).join('');
+   if(!text)throw new ApiErr('empty','Gemini вернул пустой ответ','Возможно, сработал фильтр безопасности. Переформулируйте промпт.',r.promptFeedback?.blockReason||c?.finishReason||'');
+   return{text,cut:c.finishReason==='MAX_TOKENS'||c.finishReason==='CONTINUATION'};
+  }
+  const r=await http(p,'/chat/completions',{model,messages,...(j?{response_format:{type:'json_object'}}:{})},sig,limit);
+  const c=r.choices?.[0],text=c?.message?.content||'';
+  if(!text)throw new ApiErr('empty',P[p].name+' вернул пустой ответ','Повторите запрос или выберите другую модель.',c?.message?.refusal||c?.finish_reason||'');
+  return{text,cut:c.finish_reason==='length'};
+ };
+ try{return await once(json)}
+ catch(e){ /* модель может не поддерживать JSON-режим — тогда просим JSON только текстом */
+  if(json&&e.kind==='bad'&&/json|response_format|mime/i.test(e.detail))return once(false);
+  throw e;
+ }
+}
+
+/* ───────── Инструкции команде ───────── */
+const TEAM='Ты — опытный промпт-инженер в команде из трёх нейросетей, которая готовит для пользователя ОДИН общий промпт. Саму задачу не выполняй: не пиши код сайта или игры, пиши промпт, по которому это сделает другой ИИ. Отвечай на языке пользователя, без похвалы. Решения пользователя обязательны; чего он не сказал, реши сам разумно и пометь как предположение.';
+const OUT='Ответ строго в таком виде, без текста вокруг:\n<prompt>\nполный текст промпта\n</prompt>\n<changes>\n- 2–6 коротких пунктов: что сделано\n</changes>';
+const BIG='Промпт должен быть большим и самодостаточным, чтобы его можно было вставить в новый чат. Включи всё, что подходит задаче: роль; цель; аудитория и контекст; решения пользователя; подробные функции по экранам или механикам (числа, состояния, управление); дизайн; контент и данные; технические требования; крайние случаи и ошибки; ограничения; порядок работы по этапам; формат ответа; критерии приёмки. Конкретика вместо общих слов.';
+const JOB={
+ write:()=>`Ты первый в цепочке: напиши промпт целиком. ${BIG}\n\n${OUT}`,
+ edit:()=>`Пользователь пишет о готовом промпте. Если он просит что-то изменить, внеси правку, остальное сохрани и верни полный текст. ${OUT}\n\nЕсли это просто вопрос и менять промпт не нужно, верни только <answer>ответ</answer>.`,
+ check:()=>`Промпт написала предыдущая модель. Проверь его и почини прямо в тексте: забытые ответы пользователя, противоречия, двусмысленности, пропущенные функции и крайние случаи, воду. Верни ПОЛНЫЙ текст, не сокращай полезное и не пиши «остальное без изменений».\n\n${OUT}`,
+ final:()=>`Ты последний в цепочке: после тебя промпт получит пользователь. Сверь его с задачей и каждым ответом, исправь оставшиеся ошибки, сделай структуру ясной, а критерии приёмки проверяемыми. Верни ПОЛНЫЙ текст, не сокращай полезное и не пиши «остальное без изменений».\n\n${OUT}`};
+const askMsgs=t=>[{role:'system',content:TEAM},{role:'user',content:`Перед работой проведи короткий опрос. Задай от 4 до 8 вопросов, ответы на которые сильнее всего изменят промпт: сначала самые важные, без вопросов о том, что уже сказано. Если задача состоит из нескольких частей (например, сайт и игра), спроси про каждую. К каждому вопросу дай 3–5 коротких вариантов. Если всё ясно, верни пустой список. Только JSON: {"intro": "одна фраза", "questions": [{"q": "вопрос", "options": ["вариант"], "multi": true, если можно выбрать несколько}]}\n\nЗадача пользователя:\n${t}`}];
+const taskOf=c=>{const i=c.msgs.findIndex(m=>m.k==='chain');return(i<0?c.msgs:c.msgs.slice(0,i)).filter(m=>m.k==='user').map(m=>m.t).join('\n')};
+const ansOf=(m,i)=>[...(m.ans[i]?.o||[]),(m.ans[i]?.t||'').trim()].filter(Boolean).join(', ');
+const quizOf=c=>c.msgs.find(m=>m.k==='ask');
+function brief(c){const m=quizOf(c);return`Задача пользователя:\n${taskOf(c)}${m?.qs.length?'\n\nОтветы на опрос:\n'+m.qs.map((q,i)=>`- ${q.q} — ${ansOf(m,i)||'не ответил, реши сам'}`).join('\n'):''}`}
+const stageMsgs=(c,job,cur,req)=>[{role:'system',content:TEAM},{role:'user',content:`${brief(c)}${req?`\n\nНовое сообщение пользователя:\n${req}`:''}${cur?`\n\nТекущий промпт:\n<<<\n${cur}\n>>>`:''}\n\n${JOB[job]()}`}];
+/* длинный ответ может оборваться по лимиту — тогда просим продолжить */
+async function longLLM(p,msgs,sig){
+ let r=await llm(p,msgs,false,sig,300000),t=r.text;
+ for(let i=0;r.cut&&i<2;i++){r=await llm(p,[...msgs,{role:'assistant',content:t},{role:'user',content:'Ответ оборвался. Продолжи ровно с места обрыва, без повторов и вступлений.'}],false,sig,300000);t+=r.text}
+ return{text:t,cut:r.cut};
+}
+function tag(t,n){const a=t.indexOf(`<${n}>`);if(a<0)return null;const b=t.lastIndexOf(`</${n}>`);let s=t.slice(a+n.length+2,b>a?b:undefined);if(b<=a&&n==='prompt')s=s.split('<changes>')[0];return s.trim()}
+const bullets=t=>(t||'').split('\n').map(s=>s.replace(/^\s*(?:[-*•]|\d+[.)])\s*/,'').trim()).filter(Boolean).slice(0,8);
+function parseJSON(t){
+ const s=t.replace(/^\s*```(?:json)?\s*/i,'').replace(/```\s*$/,'');
+ try{return JSON.parse(s)}catch{}
+ const a=s.indexOf('{'),b=s.lastIndexOf('}');
+ if(a>=0&&b>a)try{return JSON.parse(s.slice(a,b+1))}catch{}
+ return null;
+}
+const str=x=>typeof x==='string'?x.trim():x==null||typeof x==='object'?'':String(x);
+const arr=x=>(Array.isArray(x)?x:[]).map(str).filter(Boolean);
+const cleanQs=a=>(Array.isArray(a)?a:[]).map(q=>({q:str(q?.q??q?.question),o:arr(q?.options??q?.o).slice(0,6),multi:q?.multi===true})).filter(q=>q.q).slice(0,10);
+
+/* ───────── Демо: заготовки вместо нейросетей ───────── */
+const cap=s=>s.replace(/^(\s*)(\p{Ll})/u,(_,a,b)=>a+b.toUpperCase());
+const dot=t=>/[.!?:…\]]$/.test(t)?t:t+'.';
+const DOM={
+ site:{re:/(сайт|лендинг|страниц|портал|вёрстк|верстк)/iu,role:'фронтенд-разработчик и веб-дизайнер',
+  qs:[['Какой это сайт?',['Лендинг на одну страницу','Портфолио','Игровой портал','Магазин']],['Какой стиль оформления?',['Тёмный минимализм','Яркий и игровой','Пиксельное ретро','Светлый и строгий']],['Какие разделы нужны?',['Главная','О проекте','Отзывы','Контакты','Вход и профиль'],1],['На чём делать?',['Один HTML-файл','React + Vite','Next.js','Пусть ИИ выберет']]],
+  req:['Первый экран: название, одна фраза о сути и главная кнопка, видимые без прокрутки','Меню с переходом к разделам; на телефоне сворачивается в кнопку','Адаптивная вёрстка от 360 до 1920 px без горизонтальной прокрутки','Единая система: 1 шрифтовая пара, 3–4 цвета, шаг отступов 8 px','Состояния наведения, фокуса и нажатия у всех кнопок и ссылок','Форма обратной связи с проверкой полей и понятным текстом ошибки','Реалистичные тексты вместо «lorem ipsum»'],
+  edge:['Картинка не загрузилась: показать подложку и подпись','Выключены анимации в системе: отключить движение','Очень длинный текст в карточке: переносить, не ломать сетку'],
+  acc:['Страница открывается без ошибок в консоли','Всё управляется с клавиатуры, контраст текста не ниже 4,5:1','На ширине 360 px читается каждый раздел']},
+ game:{re:/(игр[аыуеой]|2d|2д|3d|3д|unity|godot|платформер)/iu,role:'разработчик игр и геймдизайнер',
+  qs:[['Какой жанр у игры?',['Платформер','Раннер','Аркада на реакцию','Головоломка','Симулятор']],['Чем управлять?',['Клавиатура','Мышь','Касания на телефоне','Геймпад'],1],['Какая графика?',['Пиксель-арт','Плоский вектор','Неон','Реалистичная']],['Что удерживает игрока?',['Таблица рекордов','Уровни','Улучшения','Достижения'],1]],
+  req:['Игровой цикл: старт, игра, пауза, поражение, результат, повтор в одно нажатие','Плавное движение 60 кадров в секунду, скорость не зависит от частоты экрана','Физика и столкновения: опиши гравитацию, размеры хитбоксов и отклик в числах','Сложность растёт постепенно: первые 30 секунд обучают без текста','Не менее 3 типов препятствий или врагов с разным поведением','Счёт, лучший результат и настройки сохраняются в браузере или файле','Звуки действий и музыка с кнопкой отключения'],
+  edge:['Окно потеряло фокус: поставить игру на паузу','Изменился размер экрана: сохранить пропорции поля','Нажаты сразу несколько клавиш: управление не залипает'],
+  acc:['Первая партия начинается не позже чем через 5 секунд','После поражения игру можно перезапустить без обновления страницы','Рекорд остаётся после закрытия']},
+ bot:{re:/(джарвис|ассистент|помощник|чат-?бот)/iu,role:'архитектор ИИ-ассистентов',
+  qs:[['Какой характер у ассистента?',['Спокойный с иронией','Дружелюбный','Строго деловой']],['Что он должен уметь?',['Планировать день','Искать ответы','Управлять компьютером','Помогать с кодом'],1],['Как с ним общаться?',['Голосом','Текстом','И так, и так']],['Где он работает?',['Windows','Телефон','Telegram','Сайт']]],
+  req:['Опиши характер, обращение к пользователю и длину ответа по умолчанию','Сначала короткий ответ, подробности — по запросу','Перед необратимым действием ассистент просит подтверждение','Список команд с примерами фраз и ожидаемым результатом','Правила памяти: что хранить, сколько и как удалить'],
+  edge:['Команда неясна: один уточняющий вопрос','Нет доступа к сервису: сказать об этом, не выдумывать результат','Пользователь передумал: отменить последнее действие'],
+  acc:['5 примеров диалога соответствуют характеру','Ассистент ни разу не выдаёт догадку за факт']},
+ app:{re:/(лаунчер|приложени|программ|скрипт|python|код|api|плагин|мод\b)/iu,role:'старший разработчик приложений',
+  qs:[['Где должно работать?',['Windows','Телефон','Браузер','Везде']],['На чём писать?',['Python','JavaScript / TypeScript','C#','Пусть ИИ выберет']],['Какие функции главные?',['Поиск','Настройки','Обновления','Работа без интернета'],1],['Какой у вас опыт в коде?',['Начинающий','Средний','Опытный']]],
+  req:['Сначала архитектура и дерево файлов, затем код по файлам','Понятные экраны: главный, настройки, пустое состояние, ошибка','Данные пользователя сохраняются между запусками','Проверка всех входных данных','Инструкция запуска с чистого компьютера'],
+  edge:['Файл перемещён или повреждён: объяснить и предложить решение','Нет интернета: показать доступное без сети','Повторный запуск: не создавать вторую копию'],
+  acc:['Проект запускается по инструкции без правок','Ни одна ошибка не закрывает программу молча']},
+ text:{re:/(стать|пост|текст|письм|рассказ|сценар)/iu,role:'редактор',
+  qs:[['Где это прочитают?',['Блог','Соцсети','Рассылка','Учёба']],['Какой тон?',['Дружеский','Экспертный','С юмором','Нейтральный']],['Какой объём?',['До 1000 знаков','Около 3000 знаков','Больше 6000 знаков']]],
+  req:['Главная мысль в первом абзаце','Каждый тезис подкреплён примером','Подзаголовки, по которым понятен смысл','Проверенные факты отделены от предположений'],
+  edge:['Не хватает фактов: отметить место, а не придумывать'],acc:['Нет повторов и общих фраз','Текст укладывается в заданный объём']},
+ any:{re:/./su,role:'эксперт в теме задачи',
+  qs:[['Что должно получиться?',['План','Готовый текст','Код','Таблица']],['Насколько подробно?',['Кратко','Средне','Очень подробно']],['Есть ограничения?',['По срокам','По бюджету','По инструментам','Нет'],1]],
+  req:['Разбей решение на шаги и объясни порядок','При нескольких вариантах сравни их и посоветуй один','Приводи примеры к сложным местам'],
+  edge:['Не хватает данных: задать до 3 вопросов'],acc:['Результат можно применить сразу, без догадок']}};
+const domsOf=t=>{const a=Object.keys(DOM).filter(k=>k!=='any'&&DOM[k].re.test(t)).slice(0,2);return(a.length?a:['any']).map(k=>DOM[k])};
+const demoAsk=t=>{const d=domsOf(t),qs=d.flatMap(x=>x.qs);return{intro:'Чтобы промпт получился точным, ответьте на несколько вопросов.',qs:[...qs.map(([q,o,m])=>({q,o,multi:!!m})),{q:'Для кого это?',o:['Для себя','Для друзей','Для широкой аудитории','Для клиентов'],multi:false}].slice(0,9)}};
+function demoStage(c,job,cur,req){
+ const t=taskOf(c),d=domsOf(t),m=quizOf(c),li=a=>a.map(x=>'- '+x).join('\n'),al=k=>d.flatMap(x=>x[k]);
+ if(job==='edit'){
+  if(/\?\s*$|^(почему|зачем|что такое|как )/iu.test(req))return{answer:'Это демо-режим, поэтому на вопросы я отвечать не умею: здесь работают заготовки, а не нейросети. Подключите ключи в настройках, и команда ответит по существу. Просьбы вроде «добавь магазин» или «сделай короче» работают и в демо.'};
+  if(/(короч|сократ|сжат)/iu.test(req))return{prompt:cur.split(/\n(?=# )/).map(s=>{let n=0;return s.split('\n').filter(l=>!l.startsWith('- ')||/^# (Решения|Дополн)/.test(s)||++n<=3).join('\n')}).join('\n'),ch:['В длинных списках оставлены три главных пункта']};
+  const add='- '+cap(dot(req));return{prompt:/\n# Дополнения\n/.test(cur)?cur.replace(/(\n# Дополнения\n)/,`$1${add.replace(/\$/g,'$$$$')}\n`):`${cur}\n\n# Дополнения\n${add}`,ch:['Ваша просьба добавлена в раздел «Дополнения»']};
+ }
+ if(job==='write'){
+  const a=m?m.qs.map((q,i)=>`${q.q.replace(/\?$/,'')}: ${ansOf(m,i)||'на твоё усмотрение, поясни выбор'}`):[];
+  return{prompt:[`# Роль\nТы — ${d.map(x=>x.role).join(', а также ')}.`,`# Задача\n${cap(dot(t.replace(/^\s*(напиши|сделай|создай|нужен)\s+(мне\s+)?пром(п)?т[\s,]*(что\s?бы|для того, чтобы)?\s*/iu,'')||t))}`,a.length?`# Решения заказчика\n${li(a)}`:'',...d.map(x=>`# Требования: ${x===DOM.site?'сайт':x===DOM.game?'игра':x===DOM.bot?'ассистент':x===DOM.app?'приложение':x===DOM.text?'текст':'результат'}\n${li(x.req)}`),`# Формат ответа\nСначала краткий план, затем готовый результат целиком, без пропусков и фраз «остальное аналогично». В конце — как запустить и проверить.`].filter(Boolean).join('\n\n'),ch:['Собрана основа: роль, задача и ваши ответы','Расписаны требования по каждой части','Задан формат результата']};
+ }
+ const put=(s,b)=>s.includes('\n\n# Формат ответа')?s.replace('\n\n# Формат ответа',()=>`\n\n${b}\n\n# Формат ответа`):`${s}\n\n${b}`;
+ if(cur.includes(job==='check'?'# Крайние случаи':'# Критерии приёмки'))return{prompt:cur,ch:['Проверено, новых замечаний нет']};
+ if(job==='check')return{prompt:put(cur,`# Крайние случаи\n${li(al('edge'))}\n\n# Ограничения\n- Не добавляй платные сервисы и библиотеки без согласования\n- Не используй чужие логотипы, музыку и изображения\n- Не заменяй код или текст заглушками\n- Предположения перечисли отдельным списком`),ch:['Добавлены крайние случаи, о которых забыли в черновике','Добавлены ограничения: без заглушек и платных сервисов']};
+ return{prompt:put(cur,`# Порядок работы\n1. Перескажи задачу в 3–5 пунктах и назови предположения.\n2. Сделай минимальную рабочую версию.\n3. Добавь остальные требования по одному.\n4. Проверь результат по критериям приёмки и исправь найденное.\n\n# Критерии приёмки\n${li(al('acc'))}\n- Выполнено каждое решение заказчика`),ch:['Работа разбита на четыре этапа','Добавлены критерии, по которым можно проверить результат']};
+}
+
+/* ───────── Сравнение текстов ───────── */
+function diff(a,b){
+ const re=/\s+|[\p{L}\p{N}]+|[^\s\p{L}\p{N}]/gu;let A=a.match(re)||[],B=b.match(re)||[];
+ if(A.length*B.length>3e6){A=a.split(/(?<=\n)/);B=b.split(/(?<=\n)/);if(A.length*B.length>3e6)return[[-1,a],[1,b]]}
+ const n=A.length,m=B.length,w=m+1,T=new Uint32Array((n+1)*w);
+ for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)T[i*w+j]=A[i]===B[j]?T[(i+1)*w+j+1]+1:Math.max(T[(i+1)*w+j],T[i*w+j+1]);
+ const o=[],put=(k,s)=>{const l=o.at(-1);l&&l[0]===k?l[1]+=s:o.push([k,s])};let i=0,j=0;
+ while(i<n&&j<m)A[i]===B[j]?(put(0,A[i++]),j++):T[(i+1)*w+j]>=T[i*w+j+1]?put(-1,A[i++]):put(1,B[j++]);
+ while(i<n)put(-1,A[i++]);while(j<m)put(1,B[j++]);return o;
+}
+const dHtml=(d,side)=>d.filter(x=>!side||x[0]!==-side).map(([k,s])=>k>0?`<ins>${h(s)}</ins>`:k<0?`<del>${h(s)}</del>`:h(s)).join('');
+const seg3=(cur,act,p)=>`<div class="seg mini" role="group" aria-label="Вид текста">${[['text','Текст'],['pair','Было / стало'],['mix','Вместе']].map(([k,n])=>`<button data-act="${act}" data-p="${p}" data-k="${k}" aria-pressed="${cur===k}">${n}</button>`).join('')}</div>`;
+function promptView(k,a,b){
+ if(k==='text')return`<pre class="pr">${h(b)}</pre>`;const d=diff(a,b);
+ if(k==='mix')return`<pre class="pr">${dHtml(d)}</pre>`;
+ return`<p class="cap">Было</p><pre class="pr">${dHtml(d,-1)}</pre><p class="cap">Стало</p><pre class="pr">${dHtml(d,1)}</pre>`;
+}
+
+/* ───────── Хранение ───────── */
+const cleanErr=e=>e&&typeof e==='object'?{kind:str(e.kind),title:str(e.title)||'Ошибка',hint:str(e.hint),detail:str(e.detail)}:null;
+const STOP={kind:'stop',title:'Остановлено',hint:'Работа прервана до ответа модели.',detail:''};
+function cleanMsg(m){
+ if(!m||typeof m!=='object')return null;
+ if(m.k==='user')return str(m.t)?{k:'user',t:str(m.t)}:null;
+ if(m.k==='text')return str(m.t)?{k:'text',t:str(m.t),p:P[m.p]?m.p:'groq',demo:!!m.demo}:null;
+ if(m.k==='err')return{k:'err',err:cleanErr(m.err)||STOP};
+ if(m.k==='ask'){const qs=cleanQs((m.qs||[]).map(q=>({q:q?.q,options:q?.o,multi:q?.multi}))),ans={};qs.forEach((_,i)=>{const a=m.ans?.[i];if(a)ans[i]={o:arr(a.o),t:typeof a.t==='string'?a.t:''}});return{k:'ask',p:P[m.p]?m.p:'groq',intro:str(m.intro),qs,ans,i:Math.min(Math.max(0,m.i|0),Math.max(0,qs.length-1)),done:!!m.done||!qs.length}}
+ if(m.k==='chain')return{k:'chain',demo:!!m.demo,req:str(m.req),base:typeof m.base==='string'?m.base:'',done:true,st:PK.map(p=>{const s=(Array.isArray(m.st)?m.st:[]).find(x=>x?.p===p)||{};const ok=s.s==='ok'&&typeof s.prompt==='string';return ok?{p,s:'ok',job:JOB[s.job]?s.job:'write',prompt:s.prompt,ch:arr(s.ch),ms:+s.ms||0,model:str(s.model)}:['skip','keep','err'].includes(s.s)?{p,s:s.s,note:str(s.note),err:cleanErr(s.err)}:{p,s:'err',err:STOP}})};
+ return null;
+}
+function cleanChat(c){
+ if(!c||typeof c!=='object')return null;
+ if(typeof c.input==='string'&&c.res)c=fromRun(c); /* проверки из прошлой версии сайта */
+ const msgs=(Array.isArray(c.msgs)?c.msgs:[]).map(cleanMsg).filter(Boolean);
+ if(msgs.at(-1)?.k==='user')msgs.push({k:'err',err:STOP}); /* страницу закрыли до ответа */
+ return msgs.some(m=>m.k==='user')?{id:str(c.id)||uid(),ts:+c.ts||Date.now(),demo:!!c.demo,msgs}:null;
+}
+function fromRun(r){let st=PK.filter(p=>r.res[p]?.st==='ok'&&r.res[p].data).map(p=>({p,s:'ok',prompt:str(r.res[p].data.prompt),ch:arr(r.res[p].data.changes),model:str(r.res[p].model)}));if(r.hybrid?.prompt&&st.length)st[st.length-1]={...st.at(-1),prompt:str(r.hybrid.prompt),ch:arr(r.hybrid.took)};PK.forEach(p=>{if(!st.some(s=>s.p===p))st.push({p,s:'skip'})});return{id:r.id,ts:r.ts,demo:r.demo,msgs:[{k:'user',t:r.input},{k:'chain',demo:r.demo,st}]}}
+function cleanFav(f){return f&&typeof f.text==='string'&&f.text.trim()?{id:str(f.id)||uid(),ts:+f.ts||Date.now(),text:f.text,src:str(f.src)||'Промпт',p:PK.includes(f.p)?f.p:''}:null}
+let chats=(LS.get('chats')||LS.get('runs',[])).map(cleanChat).filter(Boolean),favs=LS.get('favs',[]).map(cleanFav).filter(Boolean);
+function saveChats(){chats=chats.slice(0,100);let ok=LS.set('chats',chats);while(!ok&&chats.length>3){chats=chats.slice(0,Math.floor(chats.length*.7));ok=LS.set('chats',chats)}if(!ok)toast('История не сохранилась: хранилище браузера заполнено или отключено')}
+function saveFavs(){if(!LS.set('favs',favs))toast('Избранное не сохранилось: хранилище браузера заполнено или отключено')}
+function keep(c){c.ts=Date.now();chats=[c,...chats.filter(x=>x.id!==c.id)];saveChats();LS.set('cur',c.id)}
+const isFav=t=>favs.some(f=>f.text===t);
+function toggleFav(text,src,p=''){const i=favs.findIndex(f=>f.text===text);if(i>=0){const[f]=favs.splice(i,1);toast('Убрано из избранного','Вернуть',()=>{favs.splice(i,0,f);saveFavs();drawAll()})}else{favs.unshift({id:uid(),ts:Date.now(),text,src,p});toast('Сохранено в избранное','Открыть',()=>{htab='favs';go('history')})}saveFavs()}
+const finalOf=m=>m.st.filter(s=>s.s==='ok').at(-1)?.prompt||'';
+const lastPrompt=c=>c.msgs.filter(m=>m.k==='chain').map(finalOf).filter(Boolean).at(-1)||'';
+
+/* ───────── Работа команды ───────── */
+const live=()=>chat?.msgs.at(-1);
+function send(){
+ if(busy){busy.abort();return}
+ const t=$('inp').value.trim();if(!t){$('inp').focus();return}
+ $('inp').value='';LS.set('draft2','');grow();
+ const l=live();
+ if(l?.k==='ask'&&!l.done){(l.ans[l.i]||={o:[],t:''}).t=t;return qNext()}
+ if(!chat)chat={id:uid(),ts:Date.now(),demo:S.demo,msgs:[]};
+ const c=chat;if(l?.k==='err')c.msgs.pop();
+ c.msgs.push({k:'user',t});keep(c);
+ lastPrompt(c)?chain(c,t):survey(c);
+}
+/* работа принадлежит своему чату: если открыть другой, она останавливается */
+async function work(c,fn){const a=busy=new AbortController();drawChat(1);try{await fn(a.signal)}finally{if(busy===a)busy=null;keepIf(c);if(chat===c)drawChat()}}
+const keepIf=c=>{if(chats.some(x=>x.id===c.id))keep(c)};
+const paint=(c,end)=>{if(chat===c)drawChat(end)};
+function survey(c){return work(c,async sig=>{
+ try{
+  let r,who='groq';
+  if(S.demo){await sleep(900,sig);r=demoAsk(taskOf(c))}
+  else{
+   const ps=PK.filter(p=>K[p]);if(!ps.length)checkKey('groq');let err;
+   for(const p of ps){try{const o=await llm(p,askMsgs(taskOf(c)),true,sig),j=parseJSON(o.text);if(!j)throw new ApiErr('bad','Опрос не получился','Модель ответила не по схеме. Повторите или начните без опроса.',o.text.slice(0,200));r={intro:str(j.intro),qs:cleanQs(j.questions)};who=p;break}catch(e){if(e.name==='AbortError')throw e;err=e}}
+   if(!r)throw err;
+  }
+  c.msgs.push({k:'ask',p:who,intro:r.intro,qs:r.qs,ans:{},i:0,done:!r.qs.length});
+ }catch(e){c.msgs.push({k:'err',err:e.name==='AbortError'?STOP:plain(e)});return}
+}).then(()=>{const l=c.msgs.at(-1);if(l.k==='ask'&&!l.qs.length){c.msgs.pop();return chain(c)}if(chat===c)toEnd()})}
+function qNext(){
+ const m=live();if(m?.k!=='ask'||m.done)return;
+ if(m.i<m.qs.length-1){m.i++;keep(chat);drawChat(1)}else qDone();
+}
+function qDone(){const c=chat,m=live();m.done=true;keep(c);return chain(c)}
+function chain(c,req=''){
+ const base=req?lastPrompt(c):'',m={k:'chain',demo:S.demo,req,base,done:false,st:PK.map(p=>({p,s:'wait'}))};
+ c.demo=S.demo;c.msgs.push(m);
+ return work(c,async sig=>{
+  const on=PK.filter(p=>S.demo||K[p]);let cur=base,have=false;
+  for(const s of m.st){
+   if(!on.includes(s.p)){Object.assign(s,{s:'skip',note:'Нет ключа, этап пропущен'});continue}
+   const job=!have?(req?'edit':'write'):s.p===on.at(-1)?'final':'check',t0=performance.now();
+   Object.assign(s,{s:'run',job});paint(c,1);
+   try{
+    let r,cut=false;
+    if(S.demo&&m.demo){await sleep(1100+Math.random()*700,sig);r=demoStage(c,job,cur,req)}
+    else{const o=await longLLM(s.p,stageMsgs(c,job,cur,req),sig);cut=o.cut;const a=tag(o.text,'answer'),pr=tag(o.text,'prompt');
+     r=job==='edit'&&a&&!pr?{answer:a}:{prompt:pr??o.text.replace(/<changes>[\s\S]*$/,'').trim(),ch:bullets(tag(o.text,'changes'))}}
+    if(r.answer){c.msgs[c.msgs.indexOf(m)]={k:'text',t:r.answer,p:s.p,demo:m.demo};return}
+    if(!r.prompt)throw new ApiErr('empty','Пустой ответ','Модель не вернула текст промпта.');
+    /* обрезанный или сильно ужатый вариант не должен испортить готовую работу */
+    if(have&&(cut||r.prompt.length<cur.length*.5)){Object.assign(s,{s:'keep',note:cut?'Ответ оборвался, оставлена прошлая версия':'Вернула неполный текст, оставлена прошлая версия'});continue}
+    Object.assign(s,{s:'ok',prompt:r.prompt,ch:[...(r.ch||[]),...(cut?['Внимание: ответ оборвался по лимиту длины, конец промпта может быть неполным']:[])],ms:Math.round(performance.now()-t0),model:m.demo?'демо':S.model[s.p]});
+    cur=r.prompt;have=true;
+   }catch(e){
+    if(e.name==='AbortError'){m.st.forEach(x=>{if(x.s==='wait'||x.s==='run')Object.assign(x,{s:'err',err:STOP})});break}
+    Object.assign(s,{s:'err',err:plain(e)});
+   }
+  }
+  m.done=true;
+ }).then(()=>{m.done=true;if(chat===c&&c.msgs.includes(m)){drawChat();$('m-'+c.msgs.indexOf(m))?.scrollIntoView({behavior:'smooth',block:'start'})}else if(chat===c)toEnd()});
+}
+
+/* ───────── Отрисовка: чат ───────── */
+const toEnd=()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'smooth'});
+const TEAMI=()=>`<div class="team" aria-hidden="true">${PK.map(p=>`<span class="mark p-${p}">${ic(P[p].icon)}</span>`).join('')}</div>`;
+const VERB={write:['пишет промпт','написал'],edit:['вносит правку','внёс правку'],check:['проверяет и чинит','проверил и починил'],final:['доводит до финала','довёл до финала']};
+const errBox=(e,btn='')=>`<div class="err"><h3>${ic(e.kind==='stop'?'stop':'warn')}${h(e.title)}</h3><p>${h(e.hint)}</p>${e.detail?`<details><summary>Технические детали</summary>${h(e.detail)}</details>`:''}<div class="row">${['nokey','auth','model','quota'].includes(e.kind)?`<a class="btn sm" href="#api">${ic('key')}Настройки</a>`:''}${btn}</div></div>`;
+function md(t){ /* сначала экранирование, потом разметка */
+ return t.split('```').map((s,n)=>{
+  if(n%2)return`<pre class="pr">${h(s.replace(/^[a-zа-я]*\n/i,'').trim())}</pre>`;
+  const f=x=>h(x).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>');let o='',ul=[],pa=[];
+  const fl=()=>{if(ul.length)o+=`<ul>${ul.map(x=>`<li>${x}</li>`).join('')}</ul>`;if(pa.length)o+=`<p>${pa.join('<br>')}</p>`;ul=[];pa=[]};
+  for(const l of s.split('\n')){const m=l.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);if(!l.trim())fl();else if(m){if(pa.length)fl();ul.push(f(m[1]))}else{if(ul.length)fl();pa.push(f(l.replace(/^#+\s*/,'')))}}fl();return o}).join('');
+}
+function vHello(){return`<div class="hello"><h2>Опишите, какой промпт нужен</h2><p>Чат задаст несколько вопросов, а потом три нейросети по очереди напишут, проверят и доведут один большой промпт.</p>
+ <div class="relay">${[['groq','пишет промпт'],['gemini','проверяет и чинит'],['openai','доводит до финала']].map(([p,t])=>`<div class="node n-ok p-${p}"><span class="mark">${ic(P[p].icon)}</span><b>${P[p].name}</b>${t}</div>`).join('')}</div>
+ <div class="starts">${START.map((t,i)=>`<button data-act="start" data-i="${i}">${ic(['grid','bot','cpu'][i])}${t}</button>`).join('')}</div></div>`}
+function vQuiz(m,i){
+ if(m.done){const n=m.qs.filter((_,j)=>ansOf(m,j)).length,can=!busy&&i===chat.msgs.length-2&&chat.msgs[i+1].k==='chain';return`<details class="card"><summary>${ic('check')}Ответы на опрос<span class="hint">${n} из ${m.qs.length}</span></summary><div class="qa">${m.qs.map((q,j)=>`<div><span>${h(q.q)}</span>${h(ansOf(m,j)||'Решит ИИ')}</div>`).join('')}</div>${can?`<button class="btn sm" data-act="qredo" style="margin-top:14px">${ic('pen')}Изменить ответы</button>`:''}</details>`}
+ const q=m.qs[m.i],a=m.ans[m.i]||{o:[],t:''},last=m.i===m.qs.length-1;
+ return`${m.i===0&&m.intro?`<div class="say">${TEAMI()}<div>${h(m.intro)}</div></div>`:''}<section class="card quiz" aria-label="Опрос"><div class="hint">Вопрос ${m.i+1} из ${m.qs.length}${q.multi?', можно выбрать несколько':''}</div><div class="meter"><b style="width:${(m.i+1)/m.qs.length*100}%"></b></div><h2>${h(q.q)}</h2>
+ <div class="opts">${q.o.map((o,j)=>`<button data-act="opt" data-j="${j}" aria-pressed="${a.o.includes(o)}">${h(o)}</button>`).join('')}</div>
+ <input class="field" id="own" value="${h(a.t)}" placeholder="Свой вариант" aria-label="Свой вариант ответа" autocomplete="off">
+ <div class="row"><button class="btn ghost" data-act="qback" ${m.i?'':'disabled'}>${ic('left')}Назад</button><span class="grow"></span><button class="btn ghost" data-act="qskip">Пусть решит ИИ</button><button class="btn pri" data-act="qnext">${last?ic('spark')+'Писать промпт':'Далее'+ic('right')}</button></div>
+ ${last?'':'<button class="btn ghost sm" data-act="qall" style="margin-top:6px">Пропустить остальные вопросы и писать сразу</button>'}</section>`;
+}
+function vChain(m,i){
+ const ok=m.st.filter(s=>s.s==='ok'),sel=m.st.find(s=>s.p===ui.sel[i]&&s.s==='ok')||ok.at(-1),last=ok.at(-1),run=m.st.find(s=>s.s==='run'),isLast=i===chat.msgs.length-1;
+ const lab=s=>s.s==='run'?VERB[s.job][0]:s.s==='ok'?`${VERB[s.job][1]}${m.demo?'':`, ${num(s.ms/1000)} с`}`:s.s==='wait'?'ждёт очереди':s.s==='skip'?'нет ключа':s.s==='keep'?'вариант не принят':s.err?.kind==='stop'?'остановлен':'ошибка';
+ const bad=m.st.filter(s=>s.s==='err'||s.s==='keep').filter((s,j,a)=>s.err?.kind!=='stop'||a.findIndex(x=>x.err?.kind==='stop')===j),k=ui.vw[i]||'text';
+ let b=`<div class="relay">${m.st.map(s=>`<button class="node n-${s.s} p-${s.p}" data-act="sel" data-i="${i}" data-p="${s.p}" ${s.s==='ok'?'':'disabled'} aria-pressed="${!!(m.done&&sel===s)}"><span class="mark">${s.s==='err'||s.s==='keep'?ic('warn'):ic(P[s.p].icon)}</span><b>${P[s.p].name}</b>${lab(s)}</button>`).join('')}</div>`;
+ if(!m.done)return`<section class="card work" id="m-${i}">${b}<p class="hint" role="status" style="text-align:center">${run?`${P[run.p].name} ${VERB[run.job][0]}. Большой промпт может занять минуту-две.`:'Начинаю…'}</p>${last?.ch.length?`<h3>${P[last.p].name}: что сделано</h3><ul class="p-${last.p}">${last.ch.map(x=>`<li>${h(x)}</li>`).join('')}</ul>`:''}</section>`;
+ if(sel){
+  const at=ok.indexOf(sel),prev=at?ok[at-1].prompt:m.base,fin=sel===last,w=sel.prompt.trim().split(/\s+/).length,fv=isFav(sel.prompt);
+  b+=`<div class="row"><h2 class="grow">${fin?(bad.length?'Промпт прошёл не все проверки':'Готовый промпт'):`Версия после ${P[sel.p].name}`}</h2><span class="hint">${w} ${plural(w,'слово','слова','слов')}${m.demo?', демо':''}</span></div>
+  <div class="row" style="margin:12px 0"><button class="btn pri" data-act="copy" data-i="${i}" data-p="${sel.p}">${ic('copy')}Копировать</button><button class="btn ${fv?'on':''}" data-act="fav" data-i="${i}" data-p="${sel.p}">${ic('star')}${fv?'В избранном':'Сохранить в избранное'}</button><span class="grow"></span>${prev?seg3(k,'vw',i):''}</div>
+  <div class="${ui.full[i]?'':'clip'}">${promptView(prev?k:'text',prev,sel.prompt)}</div>${sel.prompt.length>1100?`<button class="btn ghost sm" data-act="full" data-i="${i}" style="margin-top:6px">${ui.full[i]?'Свернуть':'Развернуть полностью'}</button>`:''}
+  ${sel.ch.length?`<h3>${P[sel.p].name}: что сделано</h3><ul class="p-${sel.p}">${sel.ch.map(x=>`<li>${h(x)}</li>`).join('')}</ul>`:''}`;
+ }
+ const rb=isLast?`<button class="btn sm" data-act="rechain">${ic('redo')}Повторить цепочку</button>`:'';
+ b+=bad.map((s,j)=>errBox(s.err?(s.err.kind==='stop'?s.err:{...s.err,title:`${P[s.p].name}: ${s.err.title.toLowerCase()}`}):{kind:'keep',title:P[s.p].name,hint:s.note},j===bad.length-1?rb:'')).join('');
+ if(!sel&&!bad.length)b+=errBox({kind:'nokey',title:'Нет ни одного ключа',hint:'Добавьте ключи в настройках или включите демо-режим.',detail:''},rb);
+ return`<section class="card work" id="m-${i}">${b}</section>`;
+}
+function drawChat(end){
+ if(view!=='chat')return;
+ const ms=chat?.msgs||[],l=ms.at(-1);
+ $('note').innerHTML=S.demo?`<div class="note"><span>Демо-режим: вместо нейросетей отвечают заготовки.</span><a class="btn sm" href="#api">${ic('key')}Подключить ИИ</a></div>`:'';
+ $('b-new').disabled=!chat;
+ $('thread').innerHTML=!ms.length?vHello():ms.map((m,i)=>m.k==='user'?`<div class="me">${h(m.t)}</div>`:m.k==='ask'?vQuiz(m,i):m.k==='chain'?vChain(m,i):m.k==='text'?`<div class="say"><span class="mark p-${m.p}">${ic(P[m.p].icon)}</span><div>${md(m.t)}</div></div>`
+  :errBox(m.err,i===ms.length-1?`<button class="btn sm" data-act="reask">${ic('redo')}Повторить</button><button class="btn sm" data-act="noask">Писать без опроса</button>`:'')).join('')+(busy&&l?.k==='user'?`<div class="say" role="status">${TEAMI()}<div>${ic('load','spin')} Готовлю вопросы…</div></div>`:'');
+ const q=l?.k==='ask'&&!l.done;
+ $('inp').placeholder=q?'Можно ответить своими словами':lastPrompt(chat||{msgs:[]})?'Что изменить? Например: добавь магазин улучшений':'Например: напиши промпт, чтобы создать сайт с 2D-игрой';
+ $('b-send').innerHTML=ic(busy?'stop':'send');$('b-send').setAttribute('aria-label',busy?'Остановить':'Отправить');
+ if(end)toEnd();
+}
+const grow=()=>{const e=$('inp');e.style.height='auto';e.style.height=e.scrollHeight+'px'};
+function openChat(c){if(busy)busy.abort();chat=c;ui.sel={};ui.vw={};ui.full={};LS.set('cur',c?.id||'')}
+
+/* ───────── Конструктор ───────── */
+const FLD=[['role','Роль','Кем должна быть модель',2],['goal','Цель','Что должно получиться в итоге',4],['ctx','Контекст','Исходные условия: что уже есть, какие инструменты и сроки',4],['who','Аудитория','Кто будет пользоваться результатом',2],['must','Требования','По одному на строку',6],['avoid','Чего избегать','По одному на строку',4],['fmt','Формат ответа','В каком виде выдать результат',3],['ex','Пример','Короткий образец желаемого результата',4]];
+const STEPS=[['Шаблон',[]],['Роль и цель',['role','goal']],['Контекст',['ctx','who']],['Требования',['must','avoid']],['Формат',['fmt','ex']]];
+const TPL={
+ jarvis:{name:'Джарвис',icon:'bot',d:'Личный ассистент с характером, памятью правил и командами',v:{role:'Джарвис — личный ИИ-ассистент: спокойный, точный, с лёгкой иронией',goal:'Помогать мне в повседневных делах: планировать день, искать решения, управлять задачами и объяснять сложное простыми словами.',ctx:'Общаемся на русском языке. Работаю за компьютером с Windows, веду несколько проектов одновременно.',who:'Один пользователь, обращайся на «вы» и «сэр»',must:'Сначала давай короткий ответ, затем детали по запросу\nЕсли задача неясна, задай один уточняющий вопрос\nПеред необратимым действием проси подтверждение\nПредлагай следующий шаг в конце ответа',avoid:'Выдумывать факты, цены и ссылки\nДлинные вступления и повторы вопроса',fmt:'1–3 предложения сути, затем список действий, если он нужен',ex:'— Джарвис, что сегодня?\n— Три встречи, сэр. Первая через сорок минут. Подготовить заметки?'},
+  c:{must:['Команда «отчёт» — сводка по всем задачам','Команда «тихо» — ответы в одно предложение','Помни договорённости внутри диалога'],avoid:['Шутки в серьёзных вопросах','Советы, о которых не просили'],role:['Джарвис — технический помощник разработчика','Джарвис — голосовой ассистент умного дома']}},
+ game:{name:'3D-игра про ремонт ПК',icon:'cpu',d:'Симулятор мастерской: диагностика, сборка, заказы клиентов',v:{role:'ведущий разработчик игр с опытом в Unity и C#',goal:'Спроектировать и поэтапно написать 3D-игру, в которой игрок ремонтирует и собирает компьютеры в своей мастерской.',ctx:'Движок Unity 6, язык C#, вид от первого лица. Делаю один, опыт в программировании начальный. Платформа — ПК.',who:'Игроки, которым нравятся симуляторы и железо',must:'Снятие и установка деталей мышью с подсветкой креплений\nДиагностика: перегрев, битая память, неисправный блок питания\nПроверка совместимости сокета, памяти и мощности питания\nЗаказы клиентов с бюджетом, сроком и оценкой\nМагазин деталей и сохранение прогресса',avoid:'Платные ассеты\nРеальные логотипы производителей\nКод без указания, куда его вставить',fmt:'1) план минимальной версии, 2) структура папок и классов, 3) код по файлам, 4) как проверить в редакторе. По одному этапу за ответ.',ex:'Этап 1. Взаимодействие с деталью\nФайл: Assets/Scripts/PartInteractor.cs\nПроверка: наведи курсор на видеокарту, контур станет зелёным'},
+  c:{must:['Пайка и замена конденсаторов в мини-игре','Прокачка мастерской и инструментов','Обучающий первый заказ','Бенчмарк собранного ПК'],avoid:['Мультиплеер в первой версии','Сложная физика проводов'],ctx:['Движок Godot 4, язык GDScript','Unreal Engine 5, Blueprints']}},
+ launcher:{name:'Лаунчер',icon:'grid',d:'Приложение для запуска игр и программ с библиотекой и обновлениями',v:{role:'старший разработчик настольных приложений и дизайнер интерфейсов',goal:'Создать лаунчер для Windows: библиотека игр и программ, запуск в один клик, обновления и настройки.',ctx:'Стек: Electron, React, TypeScript. Приложение работает без сервера, данные хранятся локально.',who:'Игроки, у которых игры лежат в разных папках и магазинах',must:'Добавление игр вручную и сканированием папки\nКарточки с обложкой, временем игры и поиском\nЗапуск с параметрами и отслеживание закрытия процесса\nНастройки: тема, автозапуск, папки\nПонятная ошибка, если файл игры перемещён',avoid:'Включённый nodeIntegration в окне интерфейса\nЗапуск файлов без проверки пути\nНеподдерживаемые библиотеки',fmt:'Архитектура, дерево файлов, затем код по файлам и команды для запуска и сборки',ex:'src/main/library.ts — чтение и запись библиотеки\nsrc/renderer/GameCard.tsx — карточка игры'},
+  c:{must:['Проверка обновлений через GitHub Releases','Сворачивание в трей','Категории и избранное','Управление с геймпада'],avoid:['Сбор данных без согласия','Права администратора без нужды'],ctx:['Стек: Tauri и Rust','Стек: C# и WPF','Лаунчер для Minecraft с выбором версии и модов']}},
+ common:{name:'Общий',icon:'file',d:'Чистая структура под любую задачу',v:{role:'',goal:'',ctx:'',who:'',must:'',avoid:'',fmt:'',ex:''},
+  c:{role:['опытный редактор','старший разработчик','маркетолог','преподаватель'],who:['новички без подготовки','специалисты в теме','клиенты компании'],must:['Разбей решение на шаги','Объясни выбор, если вариантов несколько','Отмечай предположения явно','Если данных не хватает, задай до 3 вопросов'],avoid:['Общие фразы и вступления','Выдуманные факты и ссылки','Сложные термины без пояснений'],fmt:['Таблица с 3–5 строками','Список шагов','Короткий вывод, затем подробности','JSON без пояснений']}}};
+let B=Object.assign({tpl:'jarvis',step:0,v:{...TPL.jarvis.v}},LS.get('build',{}));if(!TPL[B.tpl])B.tpl='common';if(!STEPS[B.step])B.step=0;
+const saveB=()=>LS.set('build',B);
+function compile(){
+ const v=k=>(B.v[k]||'').trim(),li=k=>v(k).split('\n').map(s=>s.trim().replace(/^[-•]\s*/,'')).filter(Boolean).map(s=>'- '+s).join('\n');
+ return[v('role')&&`# Роль\nТы — ${dot(v('role'))}`,v('goal')&&`# Цель\n${v('goal')}`,v('ctx')&&`# Контекст\n${v('ctx')}`,v('who')&&`# Аудитория\n${v('who')}`,v('must')&&`# Требования\n${li('must')}`,v('avoid')&&`# Чего избегать\n${li('avoid')}`,v('fmt')&&`# Формат ответа\n${v('fmt')}`,v('ex')&&`# Пример\n${v('ex')}`].filter(Boolean).join('\n\n');
+}
+function drawB(){
+ const s=B.step,t=TPL[B.tpl];
+ $('bform').innerHTML=`<div class="steps">${STEPS.map(([n],i)=>`<button data-act="step" data-k="${i}" class="${i<s?'done':''}" ${i===s?'aria-current="step"':''}>${n}</button>`).join('')}</div>`+
+ (s===0?`<div class="tpl">${Object.entries(TPL).map(([k,x])=>`<button data-act="tpl" data-k="${k}" aria-pressed="${k===B.tpl}">${ic(x.icon)}<b>${x.name}</b>${x.d}</button>`).join('')}</div>`
+ :STEPS[s][1].map(k=>{const[,n,ph,rows]=FLD.find(f=>f[0]===k),c=t.c[k]||[];return`<div class="f"><label class="l" for="f-${k}">${n}</label><textarea class="field" id="f-${k}" data-f="${k}" rows="${rows}" placeholder="${ph}">${h(B.v[k])}</textarea>${c.length?`<div class="chips">${c.map((x,i)=>`<button data-act="chip" data-k="${k}" data-i="${i}">+ ${h(x)}</button>`).join('')}</div>`:''}</div>`}).join(''))+
+ `<div class="row" style="margin-top:20px"><button class="btn" data-act="step" data-k="${s-1}" ${s?'':'disabled'}>${ic('left')}Назад</button><span class="grow"></span>${s<4?`<button class="btn pri" data-act="step" data-k="${s+1}">Далее${ic('right')}</button>`:`<button class="btn pri" data-act="bsend">${ic('arena')}Доработать в чате</button>`}</div>`;drawPrev();
+}
+function drawPrev(){
+ const t=compile(),n=FLD.filter(f=>(B.v[f[0]]||'').trim()).length,sc=$('bprev').querySelector('.pr')?.scrollTop||0;
+ $('bprev').innerHTML=`<div class="row"><h2 class="grow">Готовый промпт</h2><span class="hint">Заполнено ${n} из 8</span></div><div class="meter"><b style="width:${n/8*100}%"></b></div>
+ ${t?`<pre class="pr">${h(t)}</pre>`:`<div class="empty">${ic('file')}<p>Заполните цель, и здесь начнёт собираться промпт</p></div>`}
+ <div class="row"><button class="btn sm" data-act="bcopy" ${t?'':'disabled'}>${ic('copy')}Копировать</button><button class="btn sm ${isFav(t)?'on':''}" data-act="bfav" ${t?'':'disabled'}>${ic('star')}${isFav(t)?'В избранном':'В избранное'}</button><button class="btn sm" data-act="bsend" ${t?'':'disabled'}>${ic('arena')}В чат</button></div>`;
+ const e=$('bprev').querySelector('.pr');if(e)e.scrollTop=sc;
+}
+
+/* ───────── История ───────── */
+let htab='chats';
+function drawH(){
+ const q=$('q').value.trim().toLowerCase(),isC=htab==='chats',ttl=c=>c.msgs.find(m=>m.k==='user').t;
+ $('htabs').innerHTML=[['chats','Чаты',chats.length],['favs','Избранное',favs.length]].map(([k,n,c])=>`<button data-act="htab" data-k="${k}" aria-pressed="${htab===k}">${n} ${c}</button>`).join('');
+ $('b-wipe').disabled=!(isC?chats:favs).length;
+ const it=(isC?chats:favs).filter(x=>!q||(isC?x.msgs.map(m=>m.t||'').join(' ')+lastPrompt(x):x.text+x.src).toLowerCase().includes(q));
+ $('hlist').innerHTML=!it.length?`<div class="card empty" style="width:100%;max-width:none">${ic(isC?'history':'star')}<p>${q?'Ничего не нашлось. Измените запрос.':isC?'Здесь появятся ваши чаты. Начните первый на главном экране.':'Нажмите «Сохранить в избранное» под удачным промптом, и он появится здесь.'}</p></div>`:
+ it.map(x=>{if(!isC)return`<article class="card it"><div><p>${h(x.text)}</p><div class="meta"><span class="${x.p?'p-'+x.p:''}"><i class="dot" ${x.p?'':'style="--c:#fff"'}></i>${h(x.src)}</span><span>${when(x.ts)}</span></div></div>
+ <div class="row"><button class="btn sm" data-act="copyfav" data-id="${h(x.id)}">${ic('copy')}Копировать</button><button class="btn sm" data-act="usefav" data-id="${h(x.id)}">${ic('arena')}В чат</button><button class="btn sm ico ghost" data-act="delfav" data-id="${h(x.id)}" aria-label="Удалить из избранного">${ic('trash')}</button></div><details><summary>Показать целиком</summary><pre class="pr">${h(x.text)}</pre></details></article>`;
+  const f=lastPrompt(x),st=x.msgs.filter(m=>m.k==='chain').at(-1)?.st||[];
+  return`<article class="card it"><div><p>${h(ttl(x))}</p><div class="meta"><span>${when(x.ts)}</span><span>${f?'промпт готов':'не закончен'}</span>${x.demo?'<span>демо</span>':''}${st.filter(s=>s.s==='ok').map(s=>`<span class="p-${s.p}"><i class="dot"></i>${P[s.p].name}</span>`).join('')}</div></div>
+ <div class="row"><button class="btn sm" data-act="open" data-id="${h(x.id)}">${ic('arena')}Открыть</button>${f?`<button class="btn sm" data-act="copychat" data-id="${h(x.id)}">${ic('copy')}Копировать</button>`:''}<button class="btn sm ico ghost" data-act="delchat" data-id="${h(x.id)}" aria-label="Удалить чат">${ic('trash')}</button></div></article>`}).join('');
+}
+const dump=()=>JSON.stringify({app:'PromptArena',version:2,exported:new Date().toISOString(),chats,favorites:favs},null,2);
+function doExport(){
+ const j=dump(),d=new Date(),n=`promptarena-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;
+ dialog(`<h2>Экспорт</h2><p>${chats.length} ${plural(chats.length,'чат','чата','чатов')} и ${favs.length} ${plural(favs.length,'промпт','промпта','промптов')} в избранном. API-ключи в файл не попадают.</p><div class="row"><button class="btn ghost" data-x>Закрыть</button><button class="btn" data-y="copy">${ic('copy')}Скопировать JSON</button><button class="btn pri" data-y="file">${ic('down')}Скачать файл</button></div>`,k=>{
+  if(k==='copy')return copy(j);const u=URL.createObjectURL(new Blob([j],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)});
+}
+async function doImport(file){
+ try{if(file.size>2e7)throw 0;const j=JSON.parse(await file.text()),L=j&&(j.chats||j.runs);if(!Array.isArray(L)&&!Array.isArray(j?.favorites))throw 0;
+  const C=(L||[]).map(cleanChat).filter(Boolean).filter(c=>!chats.some(x=>x.id===c.id)),F=(j.favorites||[]).map(cleanFav).filter(Boolean).filter(f=>!favs.some(x=>x.id===f.id||x.text===f.text));
+  chats=[...chats,...C].sort((a,b)=>b.ts-a.ts);favs=[...favs,...F].sort((a,b)=>b.ts-a.ts);saveChats();saveFavs();drawAll();
+  toast(C.length||F.length?`Добавлено: чатов ${C.length}, избранных ${F.length}`:'Нового ничего нет: всё уже сохранено');
+ }catch{toast('Файл не подходит: нужен JSON, выгруженный из PromptArena')}
+}
+
+/* ───────── Настройки ───────── */
+const show={},test={};
+const optsOf=p=>[...new Set([...P[p].models,...(S.list[p]||[])])];
+function drawK(){
+ $('s-demo').checked=S.demo;$('s-rem').checked=S.rem;
+ $('keys').innerHTML=PK.map(p=>{const o=optsOf(p),cur=S.model[p],own=!o.includes(cur)||test[p]?.own,t=test[p]?.r;return`<section class="card key p-${p}"><header><span class="mark">${ic(P[p].icon)}</span><h2>${p==='openai'?'OpenAI (ChatGPT)':p==='gemini'?'Google Gemini':'Groq'}</h2><a href="${P[p].keys}" target="_blank" rel="noopener noreferrer">Получить ключ${ic('ext')}</a></header>
+ <div><label class="l" for="k-${p}">API-ключ</label><div class="kin"><input class="field" id="k-${p}" data-key="${p}" type="${show[p]?'text':'password'}" value="${h(K[p])}" placeholder="${P[p].ph}" autocomplete="off" spellcheck="false"><button class="btn ico" data-act="eye" data-p="${p}" aria-label="${show[p]?'Скрыть':'Показать'} ключ">${ic(show[p]?'eyeoff':'eye')}</button></div></div>
+ <div><label class="l" for="m-${p}">Модель</label><select class="field" id="m-${p}" data-model="${p}">${o.map(m=>`<option ${m===cur&&!own?'selected':''}>${h(m)}</option>`).join('')}<option value="*" ${own?'selected':''}>Указать вручную</option></select>${own?`<input class="field" style="margin-top:8px" id="mc-${p}" data-custom="${p}" value="${h(cur)}" aria-label="Идентификатор модели" placeholder="Идентификатор модели">`:''}</div>
+ <div class="row"><button class="btn" data-act="test" data-p="${p}" id="t-${p}" ${K[p]&&t!=='wait'?'':'disabled'}>${t==='wait'?ic('load','spin')+'Проверяю…':ic('check')+'Проверить подключение'}</button><button class="btn ghost" data-act="delkey" data-p="${p}" id="d-${p}" ${K[p]?'':'disabled'}>${ic('trash')}Удалить ключ</button></div>
+ <div id="r-${p}">${t&&t!=='wait'?`<p class="res ${t.ok?'ok':'no'}">${ic(t.ok?'check':'warn')}<span>${h(t.t)}</span></p>`:'<p class="hint">Проверка бесплатна: она запрашивает только список моделей.</p>'}</div></section>`}).join('');
+}
+async function testKey(p){
+ test[p]={r:'wait'};drawK();let r;
+ try{
+  const j=await http(p,p==='gemini'?'/models?pageSize=1000':'/models',null,null,25000);
+  const ids=(p==='gemini'?(j.models||[]).filter(m=>m.supportedGenerationMethods?.includes('generateContent')).map(m=>m.name.replace('models/','')):(j.data||[]).filter(m=>m.active!==false).map(m=>m.id)).filter(m=>typeof m==='string'&&!/(whisper|embed|tts|image|audio|realtime|transcri|moderation|guard|orpheus|dall|sora|live|banana|veo|lyria|instruct|davinci|babbage)/i.test(m)).sort();
+  S.list[p]=ids;saveSet();const has=ids.includes(S.model[p]);
+  r={ok:has||!ids.length,t:has||!ids.length?`Ключ работает, модель ${S.model[p]} доступна.`:`Ключ работает, но модели ${S.model[p]} в списке нет. Выберите другую: список обновлён.`};
+ }catch(e){const v=plain(e);r={ok:false,t:`${v.title}. ${v.hint}`}}
+ test[p]={r};drawK();
+}
+function setKey(p,v){
+ const had=PK.some(k=>K[k]);K[p]=v.trim();saveKeys();delete test[p];
+ if(!had&&K[p]&&S.demo){S.demo=false;saveSet();$('s-demo').checked=false;toast('Ключ сохранён, демо-режим выключен')}
+ if(!PK.some(k=>K[k])&&!S.demo){S.demo=true;saveSet();$('s-demo').checked=true;toast('Ключей нет, включён демо-режим')}
+ $('t-'+p).disabled=$('d-'+p).disabled=!K[p];$('r-'+p).innerHTML='';drawStatus();
+}
+
+/* ───────── Общее ───────── */
+const VIEWS={chat:['Чат','arena','Чат'],builder:['Конструктор промпта','layers','Сборка'],history:['История и избранное','history','История'],api:['Настройки API','key','Ключи']};
+let view='';
+const go=v=>{location.hash===`#${v}`?route():location.hash=v};
+function route(){const v=VIEWS[location.hash.slice(1)]?location.hash.slice(1):'chat',ch=v!==view;view=v;for(const k in VIEWS)$('v-'+k).hidden=k!==v;drawNav();drawAll();if(ch){scrollTo(0,0);if(v==='chat')grow()}}
+function drawNav(){const sm=innerWidth<=640;$('nav').innerHTML=Object.entries(VIEWS).map(([k,[n,i,s]])=>`<a href="#${k}" ${k===view?'aria-current="page"':''} title="${n}">${ic(i)}<span>${sm?s:n}</span></a>`).join('')}
+function drawStatus(){$('status').innerHTML=PK.map(p=>`<div class="p-${p}"><i class="dot ${K[p]?'':'off'}"></i><span>${P[p].name}</span><span>${K[p]?'ключ есть':'нет ключа'}</span></div>`).join('')+`<div><span>${S.demo?'Включён демо-режим':'Запросы идут к ИИ'}</span></div>`}
+function drawAll(){drawStatus();if(view==='chat')drawChat();if(view==='builder')drawB();if(view==='history')drawH();if(view==='api')drawK()}
+function toast(t,btn,fn){const e=document.createElement('div');e.className='toast';e.textContent=t;if(btn){const b=document.createElement('button');b.textContent=btn;b.onclick=()=>{fn();e.remove()};e.append(b)}$('toasts').append(e);while($('toasts').children.length>3)$('toasts').firstChild.remove();setTimeout(()=>e.remove(),btn?6500:3400)}
+function dialog(html,fn){const d=$('dlg');d.innerHTML=html;d.onclick=e=>{const b=e.target.closest('button');if(e.target===d||b?.hasAttribute('data-x'))return d.close();if(b?.dataset.y){d.close();fn(b.dataset.y)}};d.showModal()}
+async function copy(t){
+ try{await navigator.clipboard.writeText(t)}
+ catch{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();if(!ok)return toast('Браузер не дал скопировать. Выделите текст вручную.')}
+ toast('Скопировано');
+}
+/* готовый текст в новый чат: команда его проверит и доработает */
+function toChat(t){openChat(null);go('chat');$('inp').value='Проверь и доработай этот промпт:\n\n'+t;LS.set('draft2',$('inp').value);grow();$('inp').focus();toast('Промпт в новом чате. Нажмите «Отправить»')}
+const drop=(get,id,save)=>{const i=get().findIndex(x=>x.id===id);if(i<0)return;const[x]=get().splice(i,1);if(chat===x)openChat(null);save();drawH();toast('Удалено','Вернуть',()=>{get().splice(i,0,x);save();drawAll()})};
+const stOf=b=>chat.msgs[b.dataset.i].st.find(s=>s.p===b.dataset.p);
+const byId=(l,b)=>l.find(x=>x.id===b.dataset.id);
+
+const ACT={
+ send,new(){openChat(null);drawChat();scrollTo(0,0);$('inp').focus()},
+ start(b){$('inp').value=START[b.dataset.i];send()},
+ opt(b){const m=live(),q=m.qs[m.i],o=q.o[b.dataset.j],a=m.ans[m.i]||={o:[],t:''},had=a.o.includes(o);
+  a.o=q.multi?(had?a.o.filter(x=>x!==o):[...a.o,o]):had?[]:[o];keep(chat);
+  if(!q.multi&&!had&&!a.t&&m.i<m.qs.length-1)qNext();else drawChat()},
+ qnext:qNext,qskip(){const m=live();delete m.ans[m.i];qNext()},qback(){const m=live();m.i=Math.max(0,m.i-1);keep(chat);drawChat(1)},qall:qDone,
+ qredo(){const c=chat;c.msgs.pop();Object.assign(live(),{done:false,i:0});ui.sel={};ui.vw={};ui.full={};keep(c);drawChat(1)},
+ reask(){const c=chat;c.msgs.pop();survey(c)},noask(){const c=chat;c.msgs.pop();chain(c)},
+ rechain(){const c=chat,m=c.msgs.pop();chain(c,m.req)},
+ sel(b){ui.sel[b.dataset.i]=b.dataset.p;drawChat()},vw(b){ui.vw[b.dataset.p]=b.dataset.k;drawChat()},full(b){ui.full[b.dataset.i]=!ui.full[b.dataset.i];drawChat()},
+ copy:b=>copy(stOf(b).prompt),fav(b){const s=stOf(b),m=chat.msgs[b.dataset.i],fin=finalOf(m)===s.prompt;toggleFav(s.prompt,(fin?'Общий промпт':'Версия '+P[s.p].name)+(m.demo?', демо':''),fin?'':s.p);drawChat()},
+ step(b){B.step=Math.max(0,Math.min(4,+b.dataset.k));saveB();drawB()},
+ tpl(b){const k=b.dataset.k,old=JSON.stringify(B),mine=JSON.stringify(B.v)!==JSON.stringify(TPL[B.tpl].v)&&Object.values(B.v).some(x=>x.trim());if(k===B.tpl&&!mine){B.step=1;saveB();return drawB()}
+  B={tpl:k,step:1,v:{...TPL[k].v}};saveB();drawB();if(mine)toast('Шаблон заменил ваши правки','Вернуть',()=>{B=JSON.parse(old);saveB();drawAll()})},
+ chip(b){const k=b.dataset.k,t=TPL[B.tpl].c[k][b.dataset.i],one=k==='role'||k==='who',v=(B.v[k]||'').trim();if(v.includes(t))return toast('Уже добавлено');B.v[k]=one?t:v?v+'\n'+t:t;$('f-'+k).value=B.v[k];saveB();drawPrev()},
+ bcopy:()=>copy(compile()),bfav(){toggleFav(compile(),'Конструктор: '+TPL[B.tpl].name);drawPrev()},bsend(){const t=compile();t?toChat(t):toast('Сначала заполните хотя бы цель')},
+ htab(b){htab=b.dataset.k;drawH()},
+ open(b){const c=byId(chats,b);if(c){if(c!==chat)openChat(c);go('chat')}},copychat:b=>copy(lastPrompt(byId(chats,b))),
+ delchat:b=>drop(()=>chats,b.dataset.id,saveChats),delfav:b=>drop(()=>favs,b.dataset.id,saveFavs),
+ copyfav:b=>copy(byId(favs,b).text),usefav:b=>toChat(byId(favs,b).text),
+ export:doExport,import:()=>$('file').click(),
+ wipe(){const C=htab==='chats';dialog(`<h2>${C?'Удалить все чаты?':'Удалить всё избранное?'}</h2><p>${C?'Все чаты':'Все сохранённые промпты'} исчезнут из этого браузера. Если они нужны, сначала сделайте экспорт.</p><div class="row"><button class="btn" data-x>Отмена</button><button class="btn pri" data-y="1">${ic('trash')}Удалить</button></div>`,()=>{if(C){openChat(null);chats=[];saveChats()}else{favs=[];saveFavs()}drawH()})},
+ eye(b){const p=b.dataset.p;show[p]=!show[p];drawK();$('k-'+p).focus()},test:b=>testKey(b.dataset.p),
+ delkey(b){const p=b.dataset.p;setKey(p,'');drawK();toast('Ключ удалён')}};
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)ACT[b.dataset.act](b)});
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
+ if(t.id==='inp'){LS.set('draft2',t.value);grow()}
+ else if(t.id==='own'){const m=live();(m.ans[m.i]||={o:[],t:''}).t=t.value;keep(chat)}
+ else if(d.f){B.v[d.f]=t.value;saveB();drawPrev()}
+ else if(t.id==='q')drawH();
+ else if(d.key)setKey(d.key,t.value);
+ else if(d.custom){S.model[d.custom]=t.value.trim();saveSet()}});
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
+ if(d.model){const p=d.model;if(t.value==='*'){test[p]={own:true};drawK();$('mc-'+p).select()}else{S.model[p]=t.value;delete test[p];saveSet();drawK()}}
+ else if(d.custom&&!t.value.trim()){S.model[d.custom]=P[d.custom].models[0];delete test[d.custom];saveSet();drawK()}
+ else if(t.id==='s-demo'){S.demo=t.checked;saveSet();drawStatus()}
+ else if(t.id==='s-rem'){S.rem=t.checked;saveSet();saveKeys()}
+ else if(t.id==='file'&&t.files[0]){doImport(t.files[0]);t.value=''}});
+document.addEventListener('keydown',e=>{const id=e.target.id;if(e.key!=='Enter'||e.isComposing||e.shiftKey)return;
+ if(id==='inp'){e.preventDefault();if(!busy)send()}
+ if(id==='own'){e.preventDefault();qNext()}});
+addEventListener('hashchange',route);
+let sm0=innerWidth<=640;addEventListener('resize',()=>{const s=innerWidth<=640;if(s!==sm0){sm0=s;drawNav()}});
+
+/* ───────── Старт ───────── */
+$('b-new').innerHTML=ic('pen')+'Новый чат';$('b-exp').innerHTML=ic('down')+'Экспорт';$('b-imp').innerHTML=ic('up')+'Импорт';$('b-wipe').innerHTML=ic('trash')+'Очистить';
+chat=chats.find(c=>c.id===LS.get('cur',''))||null;
+$('inp').value=LS.get('draft2','')||'';
+route();
+}
+</script>
+</body>
+</html>
